@@ -201,6 +201,7 @@ struct ContentView: View {
                         .frame(width: computedChinWidth, height: vm.chinHeight)
                 }
             }
+
         }
         .padding(.bottom, 8)
         .frame(maxWidth: windowSize.width, maxHeight: windowSize.height, alignment: .top)
@@ -289,7 +290,6 @@ struct ContentView: View {
                               .transition(.opacity)
                       } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music) && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed {
                           MusicLiveActivity()
-                              .frame(alignment: .center)
                       } else if !coordinator.expandingView.show && vm.notchState == .closed && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace] && !vm.hideOnClosed  {
                           BoringFaceAnimation()
                        } else if vm.notchState == .open {
@@ -337,7 +337,15 @@ struct ContentView: View {
                       }
                   }
               }
-              .conditionalModifier((coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
+              .conditionalModifier(
+                (coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard)
+                || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))
+                || ((!coordinator.expandingView.show || coordinator.expandingView.type == .music)
+                    && vm.notchState == .closed
+                    && (musicManager.isPlaying || !musicManager.isPlayerIdle)
+                    && coordinator.musicLiveActivityEnabled
+                    && !vm.hideOnClosed)
+              ) { view in
                   view
                       .fixedSize()
               }
@@ -385,6 +393,34 @@ struct ContentView: View {
         )
     }
 
+    private var closedNotchCenterWidth: CGFloat {
+        (coordinator.expandingView.show
+            && coordinator.expandingView.type == .music
+            && Defaults[.sneakPeekStyles] == .inline)
+            ? 380
+            : vm.closedNotchSize.width + -cornerRadiusInsets.closed.top
+    }
+
+    @ViewBuilder
+    private func closedNotchLyricsOverlay(centerWidth: CGFloat) -> some View {
+        TimelineView(.animation(minimumInterval: 0.1)) { timeline in
+            let currentElapsed = musicManager.estimatedPlaybackPosition(at: timeline.date)
+            let line: String = {
+                if musicManager.isFetchingLyrics { return "" }
+                return musicManager.currentDisplayLyric(at: currentElapsed)
+            }()
+            if !line.isEmpty {
+                MarqueeText(
+                    .constant(line),
+                    textColor: .white,
+                    minDuration: 0.4,
+                    frameWidth: max(0, centerWidth - 8)
+                )
+                .font(.caption2)
+            }
+        }
+    }
+
     @ViewBuilder
     func MusicLiveActivity() -> some View {
         HStack {
@@ -403,11 +439,11 @@ struct ContentView: View {
 
             Rectangle()
                 .fill(.black)
-                .overlay(
-                    HStack(alignment: .top) {
-                        if coordinator.expandingView.show
-                            && coordinator.expandingView.type == .music
-                        {
+                .overlay {
+                    if coordinator.expandingView.show
+                        && coordinator.expandingView.type == .music
+                    {
+                        HStack(alignment: .top) {
                             MarqueeText(
                                 .constant(musicManager.songTitle),
                                 textColor: Defaults[.coloredSpectrogram]
@@ -421,7 +457,6 @@ struct ContentView: View {
                                     ? 1 : 0
                             )
                             Spacer(minLength: vm.closedNotchSize.width)
-                            // Song Artist
                             Text(musicManager.artistName)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
@@ -437,16 +472,11 @@ struct ContentView: View {
                                         ? 1 : 0
                                 )
                         }
+                    } else if Defaults[.enableLyrics] && musicManager.isPlaying {
+                        closedNotchLyricsOverlay(centerWidth: closedNotchCenterWidth)
                     }
-                )
-                .frame(
-                    width: (coordinator.expandingView.show
-                        && coordinator.expandingView.type == .music
-                        && Defaults[.sneakPeekStyles] == .inline)
-                        ? 380
-                        : vm.closedNotchSize.width
-                            + -cornerRadiusInsets.closed.top
-                )
+                }
+                .frame(width: closedNotchCenterWidth)
 
             HStack {
                 if useMusicVisualizer {
@@ -480,10 +510,7 @@ struct ContentView: View {
                 alignment: .center
             )
         }
-        .frame(
-            height: vm.effectiveClosedNotchHeight,
-            alignment: .center
-        )
+        .frame(height: vm.effectiveClosedNotchHeight, alignment: .center)
     }
 
     @ViewBuilder

@@ -102,6 +102,46 @@ brew install --cask TheBoredTeam/boring-notch/boring-notch
 - Use the controls to manage your music like a rockstar.
 - Click the star in your menu bar to customize your notch to your heart's content.
 
+## 中文歌词支持 / Chinese Lyrics
+
+本仓库在 upstream [TheBoredTeam/boring.notch](https://github.com/TheBoredTeam/boring.notch) 基础上，增强了**中文流媒体歌词**展示能力，支持逐句同步滚动（LRC）。
+
+### 支持的播放器
+
+| 播放器 | Media Source 设置 | 歌词来源 |
+|--------|-------------------|----------|
+| 汽水音乐 | **Now Playing** | 汽水逆向 API（搜索 + 分享页）→ 失败时 fallback 网易云 / 酷狗 |
+| 网易云音乐 | **Now Playing** | 网易云 API → 失败时 fallback 酷狗 |
+| QQ 音乐 / 酷狗 | **Now Playing** | 网易云 → 酷狗 |
+| Apple Music | Apple Music | 原生歌词 → LRCLIB → 网易云 |
+| Spotify / 其他 | Now Playing | LRCLIB → 网易云 → 酷狗 |
+
+### 开启歌词
+
+1. 打开 **Settings → Media**
+2. **Music Source** 选 **Now Playing**（汽水 / 网易云等第三方 App 必须选此项）
+3. 打开 **Show lyrics below artist name**
+
+歌词会显示在：
+- **闭合岛**：播放时在封面与频谱之间滚动
+- **展开视图**：歌手名下方逐句同步
+
+### 匹配与缓存
+
+- 按**歌名 + 歌手 + 时长**严格匹配，避免同名歌曲错词
+- 网易云搜索会依次尝试多个候选，跳过 API 返回空歌词的条目
+- 汽水音乐歌词本地缓存：`~/Library/Application Support/boringNotch/SodaLyricsCache/`
+- 同一首歌再次播放时直接读缓存，不重复请求接口
+
+### 汽水音乐实现说明
+
+参考开源项目 [musicdl/soda.py](https://github.com/CharlesPikachu/musicdl/blob/master/musicdl/modules/sources/soda.py)：
+
+1. `api.qishui.com/luna/pc/search/track` 搜索 `track_id`
+2. `music.douyin.com/qishui/share/track?track_id=...` 解析 HTML 内 `_ROUTER_DATA` 获取逐句时间戳歌词
+
+> 仅在本机、切歌时低频请求，不做批量爬取。
+
 ## 📋 Roadmap
 - [x] Playback live activity 🎧
 - [x] Calendar integration 📆
@@ -138,8 +178,8 @@ brew install --cask TheBoredTeam/boring-notch/boring-notch
 
 1. **Clone the Repository**:
    ```bash
-   git clone https://github.com/TheBoredTeam/boring.notch.git
-   cd boring.notch
+   git clone https://github.com/1070124410/boring-notch.git
+   cd boring-notch
    ```
 
 2. **Open the Project in Xcode**:
